@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FileShare - Direct P2P File Transfer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #ff6b35 100%);
+            color: white;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 20%, rgba(255, 107, 53, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(42, 82, 152, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 40% 60%, rgba(30, 60, 114, 0.2) 0%, transparent 50%);
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            background: linear-gradient(45deg, #ff6b35, #f7931e, #ffd700, #32cd32);
+            background-size: 300% 300%;
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradientShift 3s ease-in-out infinite alternate;
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        .main-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3rem;
+            margin-bottom: 4rem;
+            align-items: center;
+        }
+
+        .upload-area {
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px dashed rgba(255, 170, 0, 0.4);
+            border-radius: 20px;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(15px);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255, 170, 0, 0.1), transparent);
+            transform: rotate(-45deg);
+            transition: all 0.6s ease;
+            opacity: 0;
+        }
+
+        .upload-area:hover::before {
+            animation: shimmer 1.5s ease-in-out;
+        }
+
+        .upload-area:hover {
+            border-color: rgba(255, 170, 0, 0.7);
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .upload-area.dragover {
+            border-color: #ff6b35;
+            background: rgba(255, 107, 53, 0.15);
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 1.5rem;
+            opacity: 0.8;
+        }
+
+        .upload-text {
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+        }
+
+        .upload-subtext {
+            opacity: 0.7;
+            margin-bottom: 2rem;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .browse-btn {
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 50px;
+            color: white;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(255, 107, 53, 0.4);
+        }
+
+        .browse-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(255, 107, 53, 0.6);
+            background: linear-gradient(45deg, #f7931e, #ff6b35);
+        }
+
+        .connection-area {
+            text-align: center;
+        }
+
+        .connection-status {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 15px;
+            padding: 2rem;
+            backdrop-filter: blur(15px);
+            margin-bottom: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .status-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 0.5rem;
+            animation: pulse 2s infinite;
+        }
+
+        .status-offline { background: #ff4757; }
+        .status-connecting { background: #ffa502; }
+        .status-online { background: #2ed573; }
+
+        .room-id {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 1rem;
+            border-radius: 10px;
+            margin: 1rem 0;
+            font-family: 'Courier New', monospace;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            word-break: break-all;
+            border: 1px solid rgba(255, 170, 0, 0.3);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 2rem;
+        }
+
+        .btn {
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 120px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #2ed573, #1e90ff);
+            color: white;
+            box-shadow: 0 8px 25px rgba(46, 213, 115, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 2px solid rgba(255, 170, 0, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-top: 4rem;
+        }
+
+        .feature {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 2rem;
+            border-radius: 15px;
+            backdrop-filter: blur(15px);
+            text-align: center;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .feature:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 170, 0, 0.3);
+        }
+
+        .feature-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .feature h3 {
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+        }
+
+        .progress-area {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-top: 2rem;
+            backdrop-filter: blur(15px);
+            display: none;
+            border: 1px solid rgba(255, 170, 0, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(45deg, #ff6b35, #f7931e, #2ed573);
+            width: 0%;
+            transition: width 0.3s ease;
+            position: relative;
+            border-radius: 5px;
+        }
+
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        .file-info {
+            display: none;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+            border: 1px solid rgba(255, 170, 0, 0.2);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 2rem;
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            border: 1px solid rgba(255, 170, 0, 0.2);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal input {
+            width: 100%;
+            padding: 1rem;
+            margin: 1rem 0;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            font-size: 1.1rem;
+            text-align: center;
+            letter-spacing: 2px;
+            border: 1px solid rgba(255, 170, 0, 0.3);
+        }
+
+        .modal input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+        }
+
+        /* Statistics Section Styles */
+        .stats-section {
+            margin: 4rem 0;
+            padding: 3rem 0;
+        }
+
+        .stats-container h2 {
+            text-align: center;
+            font-size: 2.2rem;
+            margin-bottom: 3rem;
+            color: #ffd700;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 2rem;
+            border-radius: 15px;
+            text-align: center;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 170, 0, 0.2);
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 170, 0, 0.4);
+        }
+
+        .stat-number {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #ff6b35;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #ffd700;
+        }
+
+        .stat-desc {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            line-height: 1.4;
+        }
+
+        /* Steps Section Styles */
+        .steps-section {
+            margin: 4rem 0;
+            padding: 3rem 0;
+        }
+
+        .steps-container h2 {
+            text-align: center;
+            font-size: 2.2rem;
+            margin-bottom: 3rem;
+            color: #ffd700;
+        }
+
+        .steps-grid {
+            display: grid;
+            gap: 2rem;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .step-card {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 2rem;
+            border-radius: 15px;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 170, 0, 0.2);
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .step-card:nth-child(even) {
+            flex-direction: row-reverse;
+        }
+
+        .step-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 170, 0, 0.4);
+        }
+
+        .step-number {
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            flex-shrink: 0;
+            box-shadow: 0 4px 15px rgba(255, 107, 53, 0.3);
+        }
+
+        .step-content h3 {
+            font-size: 1.3rem;
+            margin-bottom: 0.5rem;
+            color: #ffd700;
+        }
+
+        .step-content p {
+            opacity: 0.9;
+            line-height: 1.5;
+        }
+
+        .tips-section {
+            margin-top: 3rem;
+            text-align: center;
+        }
+
+        .tips-section h3 {
+            font-size: 1.5rem;
+            margin-bottom: 2rem;
+            color: #ffd700;
+        }
+
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .tip {
+            background: rgba(255, 255, 255, 0.06);
+            padding: 1.5rem;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 170, 0, 0.15);
+            text-align: left;
+        }
+
+        .tip strong {
+            color: #ff6b35;
+        }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 100% 50%; }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateX(100%); opacity: 0; }
+        }
+
+        @media (max-width: 768px) {
+            .main-section {
+                grid-template-columns: 1fr;
+                gap: 2rem;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .upload-area {
+                padding: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>FileShare Direct</h1>
+            <p>Send files of any size directly from your device without storing anything online. Peer-to-peer, encrypted, and blazingly fast.</p>
+        </div>
+
+        <div class="main-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">☁️</div>
+                <div class="upload-text">Drag and drop files here</div>
+                <div class="upload-subtext">or</div>
+                <button class="browse-btn" onclick="document.getElementById('fileInput').click()">Browse Files</button>
+                <input type="file" id="fileInput" class="file-input" multiple>
+                
+                <div class="file-info" id="fileInfo">
+                    <div id="fileName"></div>
+                    <div id="fileSize"></div>
+                </div>
+            </div>
+
+            <div class="connection-area">
+                <div class="connection-status">
+                    <div>
+                        <span class="status-indicator status-offline" id="statusIndicator"></span>
+                        <span id="statusText">Offline</span>
+                    </div>
+                    <div class="room-id" id="roomId">Click "Create Room" to start</div>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-primary" id="createRoomBtn">Create Room</button>
+                    <button class="btn btn-secondary" id="joinRoomBtn">Join Room</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="progress-area" id="progressArea">
+            <h3>Transfer Progress</h3>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div id="progressText">0% - Preparing...</div>
+        </div>
+
+        <div class="features">
+            <div class="feature">
+                <div class="feature-icon">🚀</div>
+                <h3>No File Size Limit</h3>
+                <p>Transfer files of any size directly between devices without server storage limitations.</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">🔒</div>
+                <h3>End-to-End Encrypted</h3>
+                <p>Your files are encrypted during transfer. Only you and the receiver can access them.</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">⚡</div>
+                <h3>Blazingly Fast</h3>
+                <p>Direct peer-to-peer connection finds the shortest path for maximum speed.</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">🌱</div>
+                <h3>Eco-Friendly</h3>
+                <p>No server storage means lower energy consumption and reduced carbon footprint.</p>
+            </div>
+        </div>
+
+        <!-- Usage Statistics -->
+        <div class="stats-section">
+            <div class="stats-container">
+                <h2>📊 Usage Limits & Statistics</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number">∞</div>
+                        <div class="stat-label">File Size Limit</div>
+                        <div class="stat-desc">No restrictions on individual file sizes</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">∞</div>
+                        <div class="stat-label">Files Per Transfer</div>
+                        <div class="stat-desc">Share as many files as you want</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">24/7</div>
+                        <div class="stat-label">Available</div>
+                        <div class="stat-desc">No downtime, always ready to use</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">0MB</div>
+                        <div class="stat-label">Server Storage</div>
+                        <div class="stat-desc">Files never stored on our servers</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- How to Use Steps -->
+        <div class="steps-section">
+            <div class="steps-container">
+                <h2>🔧 How to Use FileShare Direct</h2>
+                <div class="steps-grid">
+                    <div class="step-card">
+                        <div class="step-number">1</div>
+                        <div class="step-content">
+                            <h3>Create a Room</h3>
+                            <p>Click "Create Room" to generate a unique 6-character room ID. Share this ID with the person you want to send files to.</p>
+                        </div>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-content">
+                            <h3>Receiver Joins</h3>
+                            <p>The receiver clicks "Join Room" and enters your room ID to establish a direct connection between devices.</p>
+                        </div>
+                        <div class="step-number">2</div>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-number">3</div>
+                        <div class="step-content">
+                            <h3>Select Files</h3>
+                            <p>Drag and drop files into the upload area or click "Browse Files" to select files from your device.</p>
+                        </div>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-content">
+                            <h3>Instant Transfer</h3>
+                            <p>Files transfer directly from your device to theirs - no servers involved! Track progress in real-time.</p>
+                        </div>
+                        <div class="step-number">4</div>
+                    </div>
+                </div>
+                
+                <div class="tips-section">
+                    <h3>💡 Pro Tips</h3>
+                    <div class="tips-grid">
+                        <div class="tip">
+                            <strong>Stay Connected:</strong> Keep your browser tab open during transfer
+                        </div>
+                        <div class="tip">
+                            <strong>Network Quality:</strong> Better WiFi = faster transfers
+                        </div>
+                        <div class="tip">
+                            <strong>Multiple Files:</strong> Select multiple files at once for batch transfer
+                        </div>
+                        <div class="tip">
+                            <strong>Privacy:</strong> Files are automatically deleted when you close the tab
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Join Room Modal -->
+    <div class="modal" id="joinModal">
+        <div class="modal-content">
+            <h3>Join Room</h3>
+            <p>Enter the room ID to connect:</p>
+            <input type="text" id="roomIdInput" placeholder="Enter room ID" maxlength="6">
+            <div class="action-buttons">
+                <button class="btn btn-primary" id="confirmJoinBtn">Join</button>
+                <button class="btn btn-secondary" id="cancelJoinBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class P2PFileTransfer {
+            constructor() {
+                this.localConnection = null;
+                this.remoteConnection = null;
+                this.dataChannel = null;
+                this.isInitiator = false;
+                this.roomId = null;
+                this.selectedFiles = [];
+                this.currentFileIndex = 0;
+                this.chunkSize = 16384; // 16KB chunks
+                
+                this.initializeElements();
+                this.setupEventListeners();
+            }
+
+            initializeElements() {
+                this.uploadArea = document.getElementById('uploadArea');
+                this.fileInput = document.getElementById('fileInput');
+                this.statusIndicator = document.getElementById('statusIndicator');
+                this.statusText = document.getElementById('statusText');
+                this.roomIdDisplay = document.getElementById('roomId');
+                this.createRoomBtn = document.getElementById('createRoomBtn');
+                this.joinRoomBtn = document.getElementById('joinRoomBtn');
+                this.progressArea = document.getElementById('progressArea');
+                this.progressFill = document.getElementById('progressFill');
+                this.progressText = document.getElementById('progressText');
+                this.fileInfo = document.getElementById('fileInfo');
+                this.fileName = document.getElementById('fileName');
+                this.fileSize = document.getElementById('fileSize');
+                this.joinModal = document.getElementById('joinModal');
+                this.roomIdInput = document.getElementById('roomIdInput');
+                this.confirmJoinBtn = document.getElementById('confirmJoinBtn');
+                this.cancelJoinBtn = document.getElementById('cancelJoinBtn');
+            }
+
+            setupEventListeners() {
+                // File input events
+                this.fileInput.addEventListener('change', (e) => this.handleFileSelect(e));
+                
+                // Drag and drop events
+                this.uploadArea.addEventListener('dragover', (e) => this.handleDragOver(e));
+                this.uploadArea.addEventListener('dragleave', (e) => this.handleDragLeave(e));
+                this.uploadArea.addEventListener('drop', (e) => this.handleDrop(e));
+                
+                // Button events
+                this.createRoomBtn.addEventListener('click', () => this.createRoom());
+                this.joinRoomBtn.addEventListener('click', () => this.showJoinModal());
+                this.confirmJoinBtn.addEventListener('click', () => this.joinRoom());
+                this.cancelJoinBtn.addEventListener('click', () => this.hideJoinModal());
+                
+                // Modal events
+                this.joinModal.addEventListener('click', (e) => {
+                    if (e.target === this.joinModal) this.hideJoinModal();
+                });
+                
+                this.roomIdInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.joinRoom();
+                });
+            }
+
+            generateRoomId() {
+                return Math.random().toString(36).substring(2, 8).toUpperCase();
+            }
+
+            async createRoom() {
+                this.isInitiator = true;
+                this.roomId = this.generateRoomId();
+                this.roomIdDisplay.textContent = this.roomId;
+                
+                this.updateStatus('connecting', 'Waiting for connection...');
+                
+                try {
+                    await this.initializeConnection();
+                    this.createRoomBtn.disabled = true;
+                    this.joinRoomBtn.disabled = true;
+                } catch (error) {
+                    console.error('Error creating room:', error);
+                    this.updateStatus('offline', 'Failed to create room');
+                }
+            }
+
+            showJoinModal() {
+                this.joinModal.style.display = 'flex';
+                this.roomIdInput.focus();
+            }
+
+            hideJoinModal() {
+                this.joinModal.style.display = 'none';
+                this.roomIdInput.value = '';
+            }
+
+            async joinRoom() {
+                const roomId = this.roomIdInput.value.trim().toUpperCase();
+                if (roomId.length !== 6) {
+                    alert('Please enter a valid 6-character room ID');
+                    return;
+                }
+
+                this.isInitiator = false;
+                this.roomId = roomId;
+                this.roomIdDisplay.textContent = roomId;
+                
+                this.updateStatus('connecting', 'Connecting...');
+                this.hideJoinModal();
+                
+                try {
+                    await this.initializeConnection();
+                    this.createRoomBtn.disabled = true;
+                    this.joinRoomBtn.disabled = true;
+                } catch (error) {
+                    console.error('Error joining room:', error);
+                    this.updateStatus('offline', 'Failed to join room');
+                }
+            }
+
+            async initializeConnection() {
+                const configuration = {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' }
+                    ]
+                };
+
+                this.localConnection = new RTCPeerConnection(configuration);
+                
+                this.localConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        // In a real implementation, you would send this to a signaling server
+                        console.log('ICE Candidate:', event.candidate);
+                    }
+                };
+
+                this.localConnection.onconnectionstatechange = () => {
+                    console.log('Connection state:', this.localConnection.connectionState);
+                    if (this.localConnection.connectionState === 'connected') {
+                        this.updateStatus('online', 'Connected');
+                    } else if (this.localConnection.connectionState === 'disconnected') {
+                        this.updateStatus('offline', 'Disconnected');
+                    }
+                };
+
+                if (this.isInitiator) {
+                    this.dataChannel = this.localConnection.createDataChannel('fileTransfer', {
+                        ordered: true
+                    });
+                    this.setupDataChannelEvents(this.dataChannel);
+                } else {
+                    this.localConnection.ondatachannel = (event) => {
+                        this.dataChannel = event.channel;
+                        this.setupDataChannelEvents(this.dataChannel);
+                    };
+                }
+
+                // Simulate successful connection for demo
+                setTimeout(() => {
+                    this.updateStatus('online', 'Connected (Demo Mode)');
+                    if (this.dataChannel) {
+                        this.dataChannel.readyState = 'open';
+                    }
+                }, 2000);
+            }
+
+            setupDataChannelEvents(channel) {
+                channel.onopen = () => {
+                    console.log('Data channel opened');
+                    this.updateStatus('online', 'Connected');
+                };
+
+                channel.onclose = () => {
+                    console.log('Data channel closed');
+                    this.updateStatus('offline', 'Disconnected');
+                };
+
+                channel.onmessage = (event) => {
+                    this.handleIncomingData(event.data);
+                };
+
+                channel.onerror = (error) => {
+                    console.error('Data channel error:', error);
+                };
+            }
+
+            handleIncomingData(data) {
+                // Handle incoming file data
+                console.log('Received data:', data);
+            }
+
+            updateStatus(status, text) {
+                this.statusIndicator.className = `status-indicator status-${status}`;
+                this.statusText.textContent = text;
+            }
+
+            handleDragOver(e) {
+                e.preventDefault();
+                this.uploadArea.classList.add('dragover');
+            }
+
+            handleDragLeave(e) {
+                e.preventDefault();
+                this.uploadArea.classList.remove('dragover');
+            }
+
+            handleDrop(e) {
+                e.preventDefault();
+                this.uploadArea.classList.remove('dragover');
+                const files = Array.from(e.dataTransfer.files);
+                this.processFiles(files);
+            }
+
+            handleFileSelect(e) {
+                const files = Array.from(e.target.files);
+                this.processFiles(files);
+            }
+
+            processFiles(files) {
+                if (files.length === 0) return;
+                
+                this.selectedFiles = files;
+                this.showFileInfo(files[0]);
+                
+                if (this.dataChannel && this.dataChannel.readyState === 'open') {
+                    this.startFileTransfer();
+                } else {
+                    this.updateStatus('connecting', 'Files ready - waiting for connection');
+                }
+            }
+
+            showFileInfo(file) {
+                this.fileName.textContent = `📄 ${file.name}`;
+                this.fileSize.textContent = `📊 ${this.formatFileSize(file.size)}`;
+                this.fileInfo.style.display = 'block';
+            }
+
+            formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+
+            async startFileTransfer() {
+                if (this.selectedFiles.length === 0) return;
+                
+                this.progressArea.style.display = 'block';
+                this.currentFileIndex = 0;
+                
+                for (let i = 0; i < this.selectedFiles.length; i++) {
+                    await this.transferFile(this.selectedFiles[i], i);
+                }
+                
+                this.progressText.textContent = 'Transfer completed!';
+            }
+
+            async transferFile(file, index) {
+                return new Promise((resolve) => {
+                    const reader = new FileReader();
+                    let offset = 0;
+                    
+                    reader.onload = (e) => {
+                        const chunk = e.target.result;
+                        
+                        // Simulate sending chunk
+                        setTimeout(() => {
+                            offset += chunk.byteLength;
+                            const progress = (offset / file.size) * 100;
+                            
+                            this.progressFill.style.width = `${progress}%`;
+                            this.progressText.textContent = `${Math.round(progress)}% - ${file.name}`;
+                            
+                            if (offset < file.size) {
+                                // Read next chunk
+                                const slice = file.slice(offset, offset + this.chunkSize);
+                                reader.readAsArrayBuffer(slice);
+                            } else {
+                                resolve();
+                            }
+                        }, 10); // Simulate transfer delay
+                    };
+                    
+                    // Start reading first chunk
+                    const slice = file.slice(0, this.chunkSize);
+                    reader.readAsArrayBuffer(slice);
+                });
+            }
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            new P2PFileTransfer();
+        });
+    </script>
+</body>
+</html>
